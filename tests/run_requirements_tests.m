@@ -18,8 +18,8 @@ out = run_sim(P, struct('Tend', 80));       % 80 s 足够看到稳态
 t  = out.h.Time;
 h  = out.h.Data;
 
-os = overshootPct(t, h, P.tStep, P.hCmd);
-ts = settlingTime(t, h, P.tStep, P.hCmd, 0.05);
+os = overshootPct(t, h, P.tStep);
+ts = settlingTime(t, h, P.tStep, 0.05);
 
 R = addResult(R, 'REQ-ALT-001', '阶跃超调 <= 10 %', ...
     os <= 10, sprintf('overshoot = %.2f %%', os));
@@ -51,7 +51,6 @@ R = addResult(R, 'REQ-ALT-005', '饱和后无持续振荡（末 10 s 波动 <= 0
 
 %% ---------------- 能量管理状态机 ----------------
 outE = run_sim(P, struct('Tend', P.Tend));
-tE   = outE.mode.Time;
 md   = double(outE.mode.Data(:))';
 soc  = outE.soc.Data(:)';
 
@@ -92,7 +91,7 @@ function R = addResult(R, id, desc, pass, evidence)
 R(end+1) = struct('id', id, 'desc', desc, 'pass', logical(pass), 'evidence', evidence);
 end
 
-function os = overshootPct(t, y, tStep, cmd)
+function os = overshootPct(t, y, tStep)
 i0 = find(t >= tStep, 1);
 y0 = y(i0);
 yf = y(end);
@@ -100,7 +99,7 @@ peak = max(y(i0:end));
 os = (peak - yf) / abs(yf - y0) * 100;
 end
 
-function ts = settlingTime(t, y, tStep, cmd, band)
+function ts = settlingTime(t, y, tStep, band)
 i0 = find(t >= tStep, 1);
 yf = y(end);
 tol = band * abs(yf - y(i0));

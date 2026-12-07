@@ -17,7 +17,6 @@ if ~isfolder(figDir), mkdir(figDir); end
 
 t   = out.h.Time;
 h   = out.h.Data;
-v   = out.v.Data;
 Tc  = out.Tcmd.Data;
 Ts  = out.Tsat.Data;
 Ta  = out.Tact.Data;

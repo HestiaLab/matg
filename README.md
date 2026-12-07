@@ -30,7 +30,31 @@
 
 ## 2. 快速开始
 
-### 2.1 脚本方式（主线，可复现）
+### 2.1 工程方式（推荐）
+
+用 MATLAB 打开工程文件 `matg.prj`（或在已打开的 MATLAB 中执行 `openProject('matg.prj')`）。
+工程会：
+
+- 托管搜索路径（根目录 + `src` / `tests` / `scripts` / `models`），无需手动 `addpath`；
+- 运行 `startup.m`，把参数自动展开到 base workspace，打开即可运行；
+- 在工程工具条提供 "Workflow" 快捷方式：Build Model / Open Model /
+  Verify Requirements / Coverage / Codegen / Figures；
+- 关闭工程时运行 `shutdown.m`：关闭模型、复位文件生成目录、清理展开的参数变量。
+
+工程内所有自动化统一通过 MATLAB 官方 buildtool 驱动，在工程根目录执行：
+
+| 命令 | 作用 |
+|---|---|
+| `buildtool` | 默认任务：`check` + `test` |
+| `buildtool build` | 用代码生成 `models/evtol_hover.slx` |
+| `buildtool test` | 需求验证（10 条需求，输出实测证据） |
+| `buildtool coverage` | 覆盖率测量 + HTML 报告 |
+| `buildtool codegen` | Controller 子系统生成嵌入式 C |
+| `buildtool figures` | 仿真结果出图到 `results/figures` |
+| `buildtool check` | 静态检查（Code Analyzer，0 错误 0 警告） |
+| `buildtool clean` | 删除生成的模型与 `results/` |
+
+### 2.2 脚本方式（不打开工程 / CI）
 
 ```matlab
 cd <工程根目录>
@@ -50,17 +74,16 @@ plot_results(P);            % 7. 出图到 results/figures
 全部跑完约一到两分钟（主要是若干次 80~150 s 的定步长仿真）。
 不想开 GUI 也能看结构：`results/figures/model_diagram.png` 是模型框图的导出图。
 
-### 2.2 GUI 方式（观察与调参）
+### 2.3 GUI 方式（观察与调参）
 
 ```matlab
-setup                          % 已包含 push_params，参数直接可用
-P = params();
-open_system(P.mdlName)         % 打开模型，然后点"运行"
+open_model              % 展开参数并打开模型（工程快捷方式 "Open Model" 同款）
 ```
 
-如果 `setup` 之后又改了参数，或者想带覆盖值进入 GUI：
+打开后直接点"运行"即可。想带覆盖值进入 GUI：
 
 ```matlab
+P = params();
 push_params(P, struct('Kp', 1500));   % 覆盖值优先
 open_system(P.mdlName);
 ```
@@ -96,13 +119,21 @@ Simulink 在仿真前会去 **base workspace** 里按名字取这些变量。
 
 ### 3.2 正确的打开顺序
 
+工程方式（推荐）：
+
+```matlab
+open_model                   % 展开参数并打开模型，一步到位
+```
+
+非工程方式：
+
 ```matlab
 setup                        % 加路径；若参数不存在会自动 push 一次
 P = params();
 open_system(P.mdlName)       % 现在点"运行"才有效
 ```
 
-或者手动控制（推荐，意图更清楚）：
+或者手动控制（在工程内同样适用，意图更清楚）：
 
 ```matlab
 P = params();
@@ -169,7 +200,11 @@ push_params(P);                       % 恢复标称值
 
 ```txt
 matg/
-├── setup.m                      路径设置
+├── matg.prj                     工程文件（路径 / 启动关闭脚本 / 快捷方式 / 标签）
+├── buildfile.m                  buildtool 任务定义（build/test/coverage/codegen/...）
+├── startup.m                    工程启动脚本（参数展开到 base workspace）
+├── shutdown.m                   工程关闭脚本（关模型、清参数、复位缓存目录）
+├── setup.m                      非工程方式的路径引导
 ├── docs/
 │   └── requirements.md          需求基线（唯一来源）
 ├── src/
@@ -179,14 +214,30 @@ matg/
 │   ├── run_sim.m                一次仿真（支持参数覆盖）
 │   └── ensure_dirs.m            生成目录 + 把 Simulink 缓存重定向到 results/
 ├── tests/
-│   └── run_requirements_tests.m 需求验证脚本
+│   ├── run_requirements_tests.m 需求验证脚本（10 条实测证据）
+│   └── RequirementsVerificationTest.m  unittest 包装（供 buildtool / CI 调用）
 ├── scripts/
+│   ├── open_model.m             展开参数并打开模型（GUI 入口）
 │   ├── run_coverage.m           覆盖率测量与报告
 │   ├── run_codegen.m            嵌入式 C 代码生成
 │   └── plot_results.m           结果可视化
 ├── models/                      生成的 .slx（已被 gitignore）
-└── results/                     覆盖率报告、生成的代码、图片
+├── resources/project/           工程元数据（随 git 提交）
+└── results/                     覆盖率报告、生成的代码、图片（已被 gitignore）
 ```
+
+### 4.1 工程规范
+
+- **路径**：工程托管根目录与 `src` / `tests` / `scripts` / `models`，打开工程即生效，
+  不需要（也不应该）在代码里 `addpath`。
+- **启动 / 关闭**：`startup.m` 保证模型参数已展开；`shutdown.m` 回收模型、
+  文件生成目录和展开到 base workspace 的参数变量。
+- **快捷方式**：工程工具条的 "Workflow" 组，一键执行构建、验证、覆盖率、代码生成、出图。
+- **标签**：`Type` 类别（单值）标记每个文件的角色——Source / Test / Script / Documentation。
+- **自动化入口**：只用 `buildfile.m` 定义任务，不在别处堆临时脚本；
+  `buildtool test` 通过 `tests/RequirementsVerificationTest.m` 接入 MATLAB 单元测试框架。
+- **新增文件后**：在工程面板中把新文件加入工程（或重新 `addFolderIncludingChildFiles`），
+  保持工程文件清单与仓库一致。
 
 ---
 
@@ -199,9 +250,10 @@ matg/
 | 参数装载 | `push_params` 展开到 base workspace | 数据字典、标定文件加载 | `src/push_params.m` |
 | 模型 | 脚本构建，纯文本可 diff | 设计模型、模型规范 | `src/build_model.m` |
 | 仿真 | 一次调用，可覆盖任意参数 | 工况仿真、蒙特卡洛 | `src/run_sim.m` |
-| 验证 | 需求 ID ↔ 用例 ↔ 实测值 | 需求符合性验证矩阵 | `tests/` |
+| 验证 | 需求 ID ↔ 用例 ↔ 实测值 | 需求符合性验证矩阵 | `tests/run_requirements_tests.m`、`tests/RequirementsVerificationTest.m` |
 | 覆盖率 | 执行/判定/条件/MC-DC 四项 | DO-178C 表 A-7 结构覆盖证据 | `scripts/run_coverage.m` |
 | 代码生成 | 只对控制器子系统生成 C | DO-331 模型化开发、机载软件 | `scripts/run_codegen.m` |
+| 自动化 | buildtool 任务统一入口 | 构建 / CI 流水线 | `buildfile.m` |
 
 **注意最后一个环节的边界**：只对 `Controller` 子系统生成代码。
 机体动力学、能耗模型属于仿真环境，永远不会装机。把"仿真模型"和"机载模型"分开，
@@ -333,6 +385,8 @@ MC/DC 只有在 `A && B` 这种表达式上才有意义。
 
 - 需要：MATLAB R2024b 及以上（本工程在 R2025b 上验证），
   Simulink、Stateflow、Simulink Coverage、Embedded Coder。
+- 工程由 MATLAB Project 管理（启动/关闭脚本、搜索路径、快捷方式、标签），
+  自动化入口为官方 buildtool（R2022b+）。
 - 本工程**未做工具鉴定**（DO-330），IEC Certification Kit 也不在依赖里。
   它是学习流程的样例，不是可交付的适航证据。
 - 控制器参数是为演示整定的，不代表任何真实机型的可接受值。

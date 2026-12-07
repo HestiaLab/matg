@@ -6,7 +6,10 @@ function mdl = build_model(P)
 %     2. 你能看清每个 block 的参数是怎么被设进去的；
 %     3. 任何人 clone 后一条命令就能重建，不会出现"我这儿能跑你那儿不能跑"。
 %
-%   用法：  P = params(); build_model(P);
+%   用法：  build_model();        % 标称参数（params()）
+%           build_model(P);      % 或显式传入参数结构体
+
+if nargin < 1, P = params(); end
 
 mdl = P.mdlName;
 ensure_dirs(P);

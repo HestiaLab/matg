@@ -1,10 +1,10 @@
 function setup()
-%SETUP  把工程目录加入 MATLAB 搜索路径，并准备好 GUI 运行所需的参数变量。
+%SETUP  非工程方式使用时的引导脚本：加路径并准备好 GUI 运行所需的参数变量。
 %
-%  在工程根目录执行一次即可：
+%  标准的工程化用法是直接打开 matg.prj——工程托管搜索路径并自动运行
+%  startup.m。只有不加载工程时才需要手动执行：
 %     >> setup
-%     >> P = params();
-%     >> open_system(P.mdlName)   % 现在可以直接点"运行"
+%     >> open_model()             % 展开参数并打开模型，之后可直接点"运行"
 
 root = fileparts(mfilename('fullpath'));
 dirs = {'src', 'tests', 'scripts', 'models'};
